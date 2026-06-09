@@ -1,0 +1,29 @@
+# Render Blueprint — deploys the LeadGen app as one Docker web service.
+# In Render: New → Blueprint → connect this repo. Then set the secret env vars
+# (marked sync:false) in the dashboard.
+services:
+  - type: web
+    name: summit-referrals
+    runtime: docker
+    plan: starter            # paid tier — required for the persistent disk below
+    healthCheckPath: /api/config
+    disk:
+      name: leadgen-data     # keeps the SQLite DB across deploys
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: LEADGEN_DB_PATH
+        value: /data/leadgen.db
+      - key: FRONTEND_URL
+        value: https://summitreferrals.com
+      # Secrets — set these in the Render dashboard (never commit them):
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: TURNSTILE_SITE_KEY
+        sync: false
+      - key: TURNSTILE_SECRET
+        sync: false

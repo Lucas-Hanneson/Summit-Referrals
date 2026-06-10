@@ -243,7 +243,7 @@ async def billing_webhook(request: Request):
 # --- homeowner side ----------------------------------------------------------
 
 @app.post("/api/leads")
-def submit_lead(lead: LeadIn, request: Request):
+def submit_lead(lead: LeadIn):
     """Capture a homeowner quote request from the landing page."""
     # Honeypot: a hidden field real users never fill. Silently accept-and-drop so
     # bots don't learn they were caught (return a normal-looking response).
@@ -251,8 +251,7 @@ def submit_lead(lead: LeadIn, request: Request):
         return {"ok": True, "lead_id": None}
 
     # Bot check: verify the Turnstile token before doing anything else.
-    ip = request.client.host if request.client else None
-    if not captcha.verify_token(lead.captcha_token, ip):
+    if not captcha.verify_token(lead.captcha_token):
         raise HTTPException(400, "Please complete the human-verification check.")
 
     if not lead.consent:

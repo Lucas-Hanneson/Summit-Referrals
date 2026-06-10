@@ -39,20 +39,26 @@ def using_test_keys() -> bool:
     return not os.environ.get("TURNSTILE_SECRET")
 
 
-def verify_token(token: str | None, remote_ip: str | None = None) -> bool:
-    """Verify a Turnstile token with Cloudflare. Returns True if human-passed."""
+def verify_token(token: str | None) -> bool:
+    """Verify a Turnstile token with Cloudflare. Returns True if human-passed.
+
+    We deliberately omit the optional `remoteip` param: behind a reverse proxy
+    (Render) the server-seen IP is the load balancer, not the visitor, which
+    triggers a remoteip-mismatch and fails every verification.
+    """
     if not token:
         return False
     secret = os.environ.get("TURNSTILE_SECRET", _TEST_SECRET)
     data = {"secret": secret, "response": token}
-    if remote_ip:
-        data["remoteip"] = remote_ip
     try:
         req = urllib.request.Request(
             _VERIFY_URL, data=urllib.parse.urlencode(data).encode(), method="POST"
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
             result = json.loads(resp.read())
+        if not result.get("success"):
+            # e.g. invalid-input-secret, timeout-or-duplicate, remoteip-mismatch
+            log.warning("Turnstile verify failed: %s", result.get("error-codes"))
         return bool(result.get("success"))
     except Exception as e:  # noqa: BLE001 — network/Cloudflare failure
         log.warning("Turnstile verification error: %s", e)
